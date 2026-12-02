@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎄 Amigo Secreto</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#0f3d2e; color:#fff;
+         display:flex; justify-content:center; padding:2rem; }
+  .card { background:#fff; color:#222; border-radius:16px; padding:2rem;
+          max-width:500px; width:100%; box-shadow:0 8px 24px rgba(0,0,0,.3); }
+  h1 { color:#c0392b; margin-top:0; }
+  textarea { width:100%; height:150px; font-size:1rem; padding:.5rem; box-sizing:border-box; }
+  button { background:#c0392b; color:#fff; border:none; padding:.7rem 1.2rem;
+           border-radius:8px; font-size:1rem; cursor:pointer; margin-top:1rem; }
+  button:hover { background:#a93226; }
+  .link { background:#f4f4f4; padding:.6rem; border-radius:8px; margin:.5rem 0;
+          display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+  .link button { margin:0; padding:.4rem .8rem; font-size:.85rem; }
+  .resultado { font-size:2rem; font-weight:bold; color:#27ae60; text-align:center; margin:1rem 0; }
+  .oculto { display:none; }
+</style>
+</head>
+<body>
+<div class="card" id="app"></div>
+
+<script>
+const app = document.getElementById('app');
+
+// Codificar / decodificar datos en el link (para que el nombre no se lea a simple vista)
+const codificar = obj => btoa(encodeURIComponent(JSON.stringify(obj)));
+const decodificar = str => JSON.parse(decodeURIComponent(atob(str)));
+
+// Mezcla aleatoria (Fisher-Yates)
+function mezclar(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Sorteo en círculo: cada uno le regala al siguiente → nadie se saca a sí mismo y no hay repetidos
+function sortear(nombres) {
+  const m = mezclar(nombres);
+  return m.map((de, i) => ({ de, para: m[(i + 1) % m.length] }));
+}
+
+function vistaOrganizador() {
+  app.innerHTML = `
+    <h1>🎁 Amigo Secreto</h1>
+    <p>Escribe un nombre por línea:</p>
+    <textarea id="nombres" placeholder="Vale&#10;Camila&#10;Pedro&#10;Javiera"></textarea>
+    <button onclick="generar()">🎲 Sortear</button>
+    <div id="links"></div>`;
+}
+
+function generar() {
+  const nombres = [...new Set(
+    document.getElementById('nombres').value.split('\n').map(n => n.trim()).filter(Boolean)
+  )];
+  if (nombres.length < 3) return alert('Necesitas al menos 3 personas');
+
+  const base = location.href.split('#')[0];
+  const parejas = sortear(nombres);
+
+  document.getElementById('links').innerHTML =
+    '<h3>Envía a cada persona SU link 👇</h3>' +
+    parejas.map(p => {
+      const url = `${base}#${codificar(p)}`;
+      return `<div class="link"><span>${p.de}</span>
+              <button onclick="navigator.clipboard.writeText('${url}');this.textContent='✅ Copiado'">Copiar link</button></div>`;
+    }).join('') +
+    '<p><small>⚠️ No abras los links tú, o sabrás los resultados 😉</small></p>';
+}
+
+function vistaParticipante(datos) {
+  app.innerHTML = `
+    <h1>🎄 ¡Hola, ${datos.de}!</h1>
+    <p>Tu amigo secreto de esta Navidad es...</p>
+    <button id="btn" onclick="revelar()">🎁 Revelar</button>
+    <div id="res" class="resultado oculto">${datos.para}</div>
+    <p id="msg" class="oculto">🤫 ¡No le digas a nadie!</p>`;
+}
+
+function revelar() {
+  document.getElementById('btn').classList.add('oculto');
+  document.getElementById('res').classList.remove('oculto');
+  document.getElementById('msg').classList.remove('oculto');
+}
+
+// Router: con datos en el link es vista de participante; sin datos, de organizador
+try {
+  const hash = location.hash.slice(1);
+  hash ? vistaParticipante(decodificar(hash)) : vistaOrganizador();
+} catch {
+  vistaOrganizador();
+}
+</script>
+</body>
+</html>
